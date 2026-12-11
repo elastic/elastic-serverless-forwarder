@@ -36,9 +36,8 @@ isort:  ## Run isort in the project on the host
 mypy: ## Run mypy in the project on the host
 	tests/scripts/${SCRIPTS_BASE_DIR}mypy.sh
 
-package: ## Package lambda by installing python dependencies matching x86_64
-	mkdir deps && \
-    pip install --target=./deps --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 --only-binary=:all: --upgrade -r requirements.txt && \
+package: ## Package lambda with python dependencies for both x86_64 and arm64
+	.internal/aws/scripts/install_dependencies.sh ./deps requirements.txt && \
     cd ./deps && \
     zip -r ../local_esf.zip . && \
     cd .. && \
