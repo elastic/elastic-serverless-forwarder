@@ -32,6 +32,17 @@ PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
 MANYLINUX_TAGS=(manylinux_2_28 manylinux2014)
 ARCHS=(x86_64 aarch64)
 
+# The bytecode is compiled once, after merging, by an interpreter of the target
+# Python version (it must match the Lambda runtime for the .pyc files to be used).
+PYTHON_BIN="${PYTHON_BIN:-python${PYTHON_VERSION}}"
+if ! command -v "${PYTHON_BIN}" >/dev/null 2>&1; then
+    PYTHON_BIN=python3
+fi
+if [[ "$("${PYTHON_BIN}" -c 'import sys; print("%d.%d" % sys.version_info[:2])')" != "${PYTHON_VERSION}" ]]; then
+    echo "ERROR: Python ${PYTHON_VERSION} is required to compile the dependencies (set PYTHON_BIN)" >&2
+    exit 1
+fi
+
 WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/esf-deps.XXXXXXXXXX")
 trap 'rm -rf "${WORK_DIR}"' EXIT
 
@@ -41,7 +52,7 @@ for arch in "${ARCHS[@]}"; do
         platforms+=(--platform "${tag}_${arch}")
     done
     echo "Installing ${REQUIREMENTS} for ${arch}"
-    pip3 install --quiet --disable-pip-version-check \
+    pip3 install --quiet --disable-pip-version-check --no-compile \
         --target "${WORK_DIR}/${arch}" \
         "${platforms[@]}" \
         --implementation cp \
@@ -51,13 +62,12 @@ for arch in "${ARCHS[@]}"; do
 done
 
 # Files present in both installs must be identical, except for wheel metadata
-# (WHEEL and RECORD carry the platform tag and the hashes of the tagged .so files)
-# and bytecode caches.
+# (WHEEL and RECORD carry the platform tag and the hashes of the tagged .so files).
 collisions=()
 while IFS= read -r -d '' file; do
     rel="${file#"${WORK_DIR}/${ARCHS[0]}/"}"
     case "${rel}" in
-        *.dist-info/WHEEL | *.dist-info/RECORD | *__pycache__/*) continue ;;
+        *.dist-info/WHEEL | *.dist-info/RECORD) continue ;;
     esac
     other="${WORK_DIR}/${ARCHS[1]}/${rel}"
     if [[ -e "${other}" ]] && ! cmp -s "${file}" "${other}"; then
@@ -75,9 +85,6 @@ fi
 
 mkdir -p "${TARGET_DIR}"
 for arch in "${ARCHS[@]}"; do
-    # -p keeps modification times: every __pycache__/*.pyc records the mtime of its
-    # .py source, and a mismatch makes Python recompile the module from source on
-    # each cold start (/var/task is read-only, so the result is never cached).
     cp -Rp "${WORK_DIR}/${arch}/." "${TARGET_DIR}/"
 done
 
@@ -91,5 +98,13 @@ if [[ -n "${untagged}" ]]; then
     echo "${untagged}" | sed 's/^/    /' >&2
     exit 1
 fi
+
+# Precompile with hash-based invalidation (PEP 552). Timestamp-based .pyc files
+# record the mtime of their .py source, and packaging does not preserve it: `sam
+# package` sets every zip entry to 1980-01-01. Stale .pyc files make Python
+# recompile every dependency from source on each cold start, as /var/task is
+# read-only and the result is never cached. checked-hash validates against the
+# source content instead, so the bytecode stays valid however the files are zipped.
+"${PYTHON_BIN}" -m compileall -q -j 0 --invalidation-mode checked-hash "${TARGET_DIR}"
 
 echo "Installed x86_64 and arm64 dependencies into ${TARGET_DIR}"
