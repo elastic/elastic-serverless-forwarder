@@ -62,6 +62,13 @@ Parameters:
     Type: CommaDelimitedList
     Default: ""
     Description: Comma delimited list of the subnet IDs the Lambda should belong to
+  ElasticServerlessForwarderArchitecture:
+    Type: String
+    AllowedValues:
+      - x86_64
+      - arm64
+    Default: x86_64
+    Description: Instruction set architecture of the Lambda, x86_64 or arm64 (AWS Graviton)
 Resources:
   ElasticServerlessForwarderEventMacro:
     Type: AWS::Serverless::Application
@@ -90,6 +97,7 @@ Resources:
         ElasticServerlessForwarderS3Buckets: !Join [",", !Ref ElasticServerlessForwarderS3Buckets]
         ElasticServerlessForwarderSecurityGroups: !Join [",", !Ref ElasticServerlessForwarderSecurityGroups]
         ElasticServerlessForwarderSubnets: !Join [",", !Ref ElasticServerlessForwarderSubnets]
+        ElasticServerlessForwarderArchitecture: !Ref ElasticServerlessForwarderArchitecture
     DependsOn: ElasticServerlessForwarderEventMacro
 Metadata:
   AWS::CloudFormation::Interface:
@@ -100,6 +108,7 @@ Metadata:
           - ElasticServerlessForwarderS3ConfigFile
           - ElasticServerlessForwarderSSMSecrets
           - ElasticServerlessForwarderKMSKeys
+          - ElasticServerlessForwarderArchitecture
       - Label:
           default: Elastic Serverless Forwarder Events options
         Parameters:
@@ -127,6 +136,8 @@ Metadata:
         default: "AWS SSM Secrets"
       ElasticServerlessForwarderKMSKeys:
         default: "AWS KMS Keys"
+      ElasticServerlessForwarderArchitecture:
+        default: "Lambda architecture"
       ElasticServerlessForwarderCloudWatchLogsEvents:
         default: "Cloudwatch Logs subscription filters"
       ElasticServerlessForwarderCloudWatchLogsEvents2:

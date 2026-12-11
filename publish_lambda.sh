@@ -8,9 +8,9 @@ set -e
 echo "    AWS CLI (https://aws.amazon.com/cli/), SAM (https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html), Docker and Python3.12 with pip3 required"
 echo "    Please, before launching the tool execute \"$ pip3 install ruamel.yaml\""
 
-if [ $# -lt 5 ] || [ $# -gt 6 ]
+if [ $# -lt 5 ] || [ $# -gt 7 ]
 then
-    echo "Usage: $0 config-path lambda-name forwarder-tag bucket-name region [custom-role-prefix]"
+    echo "Usage: $0 config-path lambda-name forwarder-tag bucket-name region [custom-role-prefix] [architecture]"
     echo "    Arguments:"
     echo "    config-path: full path to the publish configuration"
     echo "    lambda-name: name of the lambda to be published in the account"
@@ -21,6 +21,8 @@ then
     echo "    region: region where to publish in"
     echo "    custom-role-prefix: role/policy prefix to add in case customization is needed (optional)"
     echo "                        (please note that the prefix will be added to both role/policy names)"
+    echo "    architecture: lambda architecture, x86_64 or arm64 (optional, default x86_64)"
+    echo "                  (pass an empty custom-role-prefix, \"\", to set it without a prefix)"
 
     exit 1
 fi
@@ -31,6 +33,12 @@ TAG_NAME="$3"
 BUCKET="$4"
 REGION="$5"
 CUSTOM_ROLE_PREFIX="${6:-}" ## Default value would be of '' will be passed if this variable is NOT set.
+ARCHITECTURE="${7:-x86_64}"
+
+if [[ "${ARCHITECTURE}" != "x86_64" && "${ARCHITECTURE}" != "arm64" ]]; then
+  echo "Invalid architecture '${ARCHITECTURE}': must be x86_64 or arm64"
+  exit 1
+fi
 
 TMPDIR=$(mktemp -d /tmp/publish.XXXXXXXXXX)
 CLONED_FOLDER="${TMPDIR}/sources"
@@ -113,7 +121,7 @@ Resources:
       CodeUri: %codeUri%
       Runtime: python3.12
       Architectures:
-        - x86_64
+        - ${ARCHITECTURE}
       Handler: main_aws.handler
       Environment:
           Variables:

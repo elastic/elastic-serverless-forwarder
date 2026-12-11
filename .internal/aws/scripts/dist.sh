@@ -72,7 +72,11 @@ EOF
 
 aws s3api put-bucket-policy --bucket "${BUCKET}" --region "${REGION}" --policy "file://${TMPDIR}/policy.json"
 mkdir -v -p "${CODE_URI}"
-cp -v requirements.txt "${CODE_URI}/"
+# Vendor the dependencies for both x86_64 and arm64, so a single SAR app version
+# runs on either architecture (chosen with the ElasticServerlessForwarderArchitecture
+# parameter). requirements.txt is deliberately not copied: SAM must not resolve
+# dependencies itself, as it would only do so for a single architecture.
+.internal/aws/scripts/install_dependencies.sh "${CODE_URI}" requirements.txt
 cp -v main_aws.py "${CODE_URI}/"
 find {handlers,share,shippers,storage} -not -name "*__pycache__*" -type d -print0|xargs -t -0 -Idirname mkdir -v -p "${CODE_URI}/dirname"
 find {handlers,share,shippers,storage} -not -name "*__pycache__*" -name "*.py" -exec cp -v '{}' "${CODE_URI}/{}" \;
@@ -87,8 +91,10 @@ sam build --debug --use-container --build-dir "${TMPDIR}/.aws-sam/build/macro" -
 sam package --template-file "${TMPDIR}/.aws-sam/build/macro/template.yaml" --output-template-file "${TMPDIR}/.aws-sam/build/macro/packaged.yaml" --s3-bucket "${BUCKET}" --region "${REGION}"
 sam publish --template "${TMPDIR}/.aws-sam/build/macro/packaged.yaml" --region "${REGION}"
 
-sam build --debug --use-container --build-dir "${TMPDIR}/.aws-sam/build/application" --template-file "${TMPDIR}/application.yaml" --region "${REGION}"
-sam package --template-file "${TMPDIR}/.aws-sam/build/application/template.yaml" --output-template-file "${TMPDIR}/.aws-sam/build/application/packaged.yaml" --s3-bucket "${BUCKET}" --region "${REGION}"
+# No `sam build` for the application: CODE_URI already contains the code and the
+# multi-architecture dependencies, so it is packaged as is.
+mkdir -v -p "${TMPDIR}/.aws-sam/build/application"
+sam package --template-file "${TMPDIR}/application.yaml" --output-template-file "${TMPDIR}/.aws-sam/build/application/packaged.yaml" --s3-bucket "${BUCKET}" --region "${REGION}"
 sam publish --template "${TMPDIR}/.aws-sam/build/application/packaged.yaml" --region "${REGION}"
 
 sam build --debug --use-container --build-dir "${TMPDIR}/.aws-sam/build/template" --template-file "${TMPDIR}/template.yaml" --region "${REGION}"
