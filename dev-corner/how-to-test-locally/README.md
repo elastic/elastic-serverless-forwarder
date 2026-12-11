@@ -31,7 +31,7 @@ make clean
 
 #### Building
 
-**Important note**: ESF dependencies have been tested on architecture `x86_64`. Make sure to use it as well.
+**Important note**: `make package` installs the native dependencies for both `x86_64` and `arm64` side by side (see `.internal/aws/scripts/install_dependencies.sh`), so the same zip runs on either architecture. If you build the zip another way, make sure the dependencies match the architecture you deploy to.
 
 You can build your own, or you can choose to run:
 ```bash
@@ -49,7 +49,7 @@ You can update the task variables in the `.env` file:
 
 Once Lambda zip is ready, you should use the code in [ESF terraform repository](https://github.com/elastic/terraform-elastic-esf).
 
-> **NOTE**: ESF lambda function is using architecture `x86_64`.
+> **NOTE**: The zip built with `make package` runs on both `x86_64` and `arm64`. Set the Lambda function architecture to the one you want.
 
 Place your `local_esf.zip` (or `<FILENAME>` if you changed the value) in the same directory as ESF terraform.
 

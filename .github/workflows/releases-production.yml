@@ -63,10 +63,12 @@ jobs:
           python-version: '3.12'
           cache: 'pip'          # caching pip dependencies
 
+      # The zip runs on both x86_64 and arm64: the script installs the native
+      # extensions for both architectures side by side.
       - name: Install requirements in a directory and zip it.
         shell: bash
         run: |
-          pip3 install -r requirements.txt -t ./dependencies
+          .internal/aws/scripts/install_dependencies.sh ./dependencies requirements.txt
           cd dependencies && zip -r ../lambda-v${{ needs.get-esf-version.outputs.version }}.zip .
 
       - name: Place handlers in the zip file.
