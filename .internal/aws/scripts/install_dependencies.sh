@@ -75,7 +75,10 @@ fi
 
 mkdir -p "${TARGET_DIR}"
 for arch in "${ARCHS[@]}"; do
-    cp -R "${WORK_DIR}/${arch}/." "${TARGET_DIR}/"
+    # -p keeps modification times: every __pycache__/*.pyc records the mtime of its
+    # .py source, and a mismatch makes Python recompile the module from source on
+    # each cold start (/var/task is read-only, so the result is never cached).
+    cp -Rp "${WORK_DIR}/${arch}/." "${TARGET_DIR}/"
 done
 
 # Every native extension must name its architecture, otherwise one interpreter
