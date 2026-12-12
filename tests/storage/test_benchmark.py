@@ -8,8 +8,8 @@ import string
 from typing import Any, Callable, Optional
 
 import cysimdjson
+import meteorjson
 import mock
-import orjson
 import pytest
 import pytest_benchmark.fixture
 import rapidjson
@@ -253,7 +253,7 @@ def wrap(payload: str, json_content_type: Optional[str] = None, expand: bool = F
 
 json_parser_params = [
     pytest.param(json_parser_cysimdjson, id="cysimdjson"),
-    pytest.param(lambda x: orjson.loads(x), id="orjson"),
+    pytest.param(lambda x: meteorjson.loads(x), id="meteorjson"),
     pytest.param(json_parser_pysimdjson, id="pysimdjson"),
     pytest.param(lambda x: rapidjson.loads(x), id="rapidjson"),
     pytest.param(lambda x: simplejson.loads(x), id="simplejson"),
@@ -262,7 +262,7 @@ json_parser_params = [
 
 json_parser_and_dumper_params = [
     pytest.param(json_parser_cysimdjson, json_dumper_cysimdjson, id="cysimdjson"),
-    pytest.param(lambda x: orjson.loads(x), lambda x: orjson.dumps(x), id="orjson"),
+    pytest.param(lambda x: meteorjson.loads(x), lambda x: meteorjson.dumps(x), id="meteorjson"),
     pytest.param(json_parser_pysimdjson, json_dumper_pysimdjson, id="pysimdjson"),
     pytest.param(lambda x: rapidjson.loads(x), lambda x: rapidjson.dumps(x).encode("utf-8"), id="rapidjson"),
     pytest.param(lambda x: simplejson.loads(x), lambda x: simplejson.dumps(x).encode("utf-8"), id="simplejson"),
