@@ -20,7 +20,7 @@ from handlers.aws.utils import (
     s3_object_id,
     sqs_object_id,
 )
-from share import parse_config
+from share import json_parser, parse_config
 from shippers import LogstashShipper
 
 # Elasticsearch _id constraints
@@ -542,10 +542,11 @@ class TestSummarizeLambdaEvent(TestCase):
     def test_with_invalid_s3_sqs_notification(self) -> None:
         from handlers.aws.utils import summarize_lambda_event
 
+        body = "I am not a valid JSON string."
         event = {
             "Records": [
                 {
-                    "body": "I am not a valid JSON string.",
+                    "body": body,
                     "eventSource": "aws:sqs",
                 }
             ]
@@ -553,4 +554,7 @@ class TestSummarizeLambdaEvent(TestCase):
 
         summary = summarize_lambda_event(event)
 
-        assert summary == {"error": "unexpected character: line 1 column 1 (char 0)"}
+        with pytest.raises(ValueError) as error:
+            json_parser(body)
+
+        assert summary == {"error": str(error.value)}
