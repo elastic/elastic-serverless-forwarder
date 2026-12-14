@@ -1,3 +1,7 @@
+### v1.21.8 - 2026/12/14
+#### Security
+* Replace orjson with meteorjson 3.13.0 to address the disclosed orjson vulnerabilities [1066](https://github.com/elastic/elastic-serverless-forwarder/pull/1066)
+
 ### v1.21.7 - 2026/11/06
 #### Security
 * Pin certifi to 2026.10.19 to remove trust in the emSign root associated with compromised intermediate CA keys (GHSA-6q48-6c7w-9gw2) [1060](https://github.com/elastic/elastic-serverless-forwarder/pull/1060)
