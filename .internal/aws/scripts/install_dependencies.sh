@@ -7,8 +7,8 @@
 # single directory, so one deployment package runs on either architecture.
 #
 # This works because CPython tags compiled extensions with the platform
-# (e.g. orjson.cpython-312-x86_64-linux-gnu.so vs
-# orjson.cpython-312-aarch64-linux-gnu.so) and only loads the one matching
+# (e.g. meteorjson.cpython-312-x86_64-linux-gnu.so vs
+# meteorjson.cpython-312-aarch64-linux-gnu.so) and only loads the one matching
 # the running interpreter. The script fails if the two installs collide on
 # any file other than per-wheel metadata, which would happen if a dependency
 # ships untagged or abi3 (.abi3.so) extensions, or resolves to different
@@ -61,9 +61,12 @@ for arch in "${ARCHS[@]}"; do
         -r "${REQUIREMENTS}"
 done
 
-# Files present in both installs must be identical, except for wheel metadata
-# (WHEEL and RECORD carry the platform tag and the hashes of the tagged .so files).
+# Files present in both installs must be identical, except for wheel metadata:
+# - WHEEL and RECORD carry the platform tag and the hashes of the tagged .so files;
+# - SBOMs (PEP 770, dist-info/sboms/) list the components of each build, which can
+#   differ per architecture. Both are kept, with the architecture in the name.
 collisions=()
+sboms=()
 while IFS= read -r -d '' file; do
     rel="${file#"${WORK_DIR}/${ARCHS[0]}/"}"
     case "${rel}" in
@@ -71,7 +74,10 @@ while IFS= read -r -d '' file; do
     esac
     other="${WORK_DIR}/${ARCHS[1]}/${rel}"
     if [[ -e "${other}" ]] && ! cmp -s "${file}" "${other}"; then
-        collisions+=("${rel}")
+        case "${rel}" in
+            *.dist-info/sboms/*) sboms+=("${rel}") ;;
+            *) collisions+=("${rel}") ;;
+        esac
     fi
 done < <(find "${WORK_DIR}/${ARCHS[0]}" -type f -print0)
 
@@ -86,6 +92,14 @@ fi
 mkdir -p "${TARGET_DIR}"
 for arch in "${ARCHS[@]}"; do
     cp -Rp "${WORK_DIR}/${arch}/." "${TARGET_DIR}/"
+done
+
+# e.g. meteorjson.cyclonedx.json -> meteorjson.cyclonedx.x86_64.json and meteorjson.cyclonedx.aarch64.json
+for rel in ${sboms[@]+"${sboms[@]}"}; do
+    rm "${TARGET_DIR}/${rel}"
+    for arch in "${ARCHS[@]}"; do
+        cp -p "${WORK_DIR}/${arch}/${rel}" "${TARGET_DIR}/${rel%.*}.${arch}.${rel##*.}"
+    done
 done
 
 # Every native extension must name its architecture, otherwise one interpreter
