@@ -4,15 +4,15 @@
 
 from typing import Any, AnyStr
 
-import orjson
+import meteorjson
 
 
 def json_dumper(json_object: Any) -> str:
     if isinstance(json_object, bytes):
         json_object = json_object.decode("utf-8")
 
-    return orjson.dumps(json_object).decode("utf-8")
+    return meteorjson.dumps(json_object).decode("utf-8")
 
 
 def json_parser(payload: AnyStr) -> Any:
-    return orjson.loads(payload)
+    return meteorjson.loads(payload)
