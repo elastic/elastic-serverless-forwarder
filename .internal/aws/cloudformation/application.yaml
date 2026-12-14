@@ -34,6 +34,12 @@ Parameters:
     Type: CommaDelimitedList
   ElasticServerlessForwarderSubnets:
     Type: CommaDelimitedList
+  ElasticServerlessForwarderArchitecture:
+    Type: String
+    AllowedValues:
+      - x86_64
+      - arm64
+    Default: x86_64
 Resources:
   ElasticServerlessForwarderContinuingDLQ:
     Type: AWS::SQS::Queue
@@ -73,7 +79,7 @@ Resources:
       CodeUri: %codeUri%
       Runtime: python3.12
       Architectures:
-        - x86_64
+        - !Ref ElasticServerlessForwarderArchitecture
       Handler: main_aws.handler
       Environment:
           Variables:

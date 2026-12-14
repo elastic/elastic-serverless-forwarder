@@ -320,6 +320,13 @@ Refer to the [AWS PrivateLink traffic filters](docs-content://deploy-manage/secu
 ::::
 
 
+### Architecture [_architecture]
+
+The forwarder can run on either instruction set architecture supported by AWS Lambda. The same deployment package contains the dependencies for both, so you only need to pick one:
+
+* `ElasticServerlessForwarderArchitecture`: Set to `x86_64` (default) or `arm64` ([AWS Graviton](https://docs.aws.amazon.com/lambda/latest/dg/foundation-arch.html)). Available in versions greater than 1.21.7.
+
+
 
 ## Deploy Elastic Serverless Forwarder from Terraform [aws-serverless-forwarder-deploy-terraform]
 
@@ -417,6 +424,7 @@ If you have already successfully deployed the forwarder but want to update the a
                 ElasticServerlessForwarderS3Buckets: ""
                 ElasticServerlessForwarderSecurityGroups: ""
                 ElasticServerlessForwarderSubnets: ""
+                ElasticServerlessForwarderArchitecture: "x86_64" ## IF SEMANTIC VERSION GREATER THAN 1.21.7
     ```
 
 3. Deploy the Lambda function from SAR by running the following command:
@@ -459,6 +467,7 @@ Starting from **v1.4.0**, if you want to update the Events settings for the forw
           ElasticServerlessForwarderS3Buckets = ""
           ElasticServerlessForwarderSecurityGroups = ""
           ElasticServerlessForwarderSubnets = ""
+          ElasticServerlessForwarderArchitecture = "x86_64"
         }
       }
     ```
@@ -578,7 +587,7 @@ Download the [`publish_lambda.sh` script](https://raw.githubusercontent.com/elas
  $ ./publish_lambda.sh
     AWS CLI (https://aws.amazon.com/cli/), SAM (https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) and Python3.12 with pip3 required
     Please, before launching the tool execute "$ pip3 install ruamel.yaml"
-Usage: ./publish_lambda.sh config-path lambda-name forwarder-tag bucket-name region [custom-role-prefix]
+Usage: ./publish_lambda.sh config-path lambda-name forwarder-tag bucket-name region [custom-role-prefix] [architecture]
     Arguments:
     config-path: full path to the publish configuration
     lambda-name: name of the lambda to be published in the account
@@ -589,6 +598,8 @@ Usage: ./publish_lambda.sh config-path lambda-name forwarder-tag bucket-name reg
     region: region where to publish in
     custom-role-prefix: role/policy prefix to add in case customization is needed (optional)
                         (please note that the prefix will be added to both role/policy naming)
+    architecture: lambda architecture, x86_64 or arm64 (optional, default x86_64)
+                  (pass an empty custom-role-prefix, "", to set it without a prefix)
 ```
 
 
@@ -609,6 +620,19 @@ Assuming `publish-config.yaml` in saved in the same directory you intend to run 
 ```bash
 $ ./publish_lambda.sh publish-config.yaml forwarder-lambda lambda-v1.21.7 s3-lambda-artifact-bucket-name eu-central-1
 ```
+
+
+#### Deploying on arm64 (AWS Graviton) via script [_deploying_on_arm64_via_script]
+
+The forwarder runs on `x86_64` by default. To deploy it on `arm64`, pass `arm64` as the `architecture` argument. If you don't need a `custom-role-prefix`, pass an empty string in its place:
+
+```bash
+$ ./publish_lambda.sh publish-config.yaml forwarder-lambda lambda-v1.21.7 s3-lambda-artifact-bucket-name eu-central-1 "" arm64
+```
+
+::::{note}
+SAM builds the Python dependencies inside a container for the selected architecture. When building `arm64` on an `x86_64` machine, Docker must be able to run `arm64` images (for example, through QEMU emulation), which makes the build slower.
+::::
 
 
 #### Updating to a new version via script [_updating_to_a_new_version_via_script]
