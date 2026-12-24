@@ -1,3 +1,7 @@
+### v1.21.9 - 2026/12/23
+#### Features
+* Support KPL aggregated records on kinesis data stream inputs [1057](https://github.com/elastic/elastic-serverless-forwarder/pull/1057)
+
 ### v1.21.8 - 2026/12/14
 #### Security
 * Replace orjson with meteorjson 3.13.0 to address the disclosed orjson vulnerabilities [1066](https://github.com/elastic/elastic-serverless-forwarder/pull/1066)
