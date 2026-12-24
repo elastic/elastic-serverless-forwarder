@@ -109,6 +109,12 @@ jobs:
           aws-account-id: "${{ env.AWS_ACCOUNT_ID }}"
           aws-region: "${{ env.AWS_REGION }}"
 
+      # dist.sh installs and compiles the dependencies on the runner (not in the
+      # SAM build container), so it needs the Lambda runtime's Python version.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
       - uses: aws-actions/setup-sam@89ddb14d60e682855e3fea4be85b3c56485de310 # v3
         with:
           use-installer: true

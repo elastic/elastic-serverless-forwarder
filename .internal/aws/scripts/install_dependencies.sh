@@ -25,21 +25,25 @@ fi
 
 TARGET_DIR="$1"
 REQUIREMENTS="${2:-requirements.txt}"
-PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
+# Must match the Lambda runtime (Runtime: python3.12 in the templates).
+# Not read from the environment: images such as python:3.12 export
+# PYTHON_VERSION with the patch level (e.g. 3.12.16).
+LAMBDA_PYTHON_VERSION=3.12
 # AWS recommends manylinux_2_28 for the Python 3.12+ runtimes (Amazon Linux 2023).
 # pip does not fall back to wheels for older glibc versions on its own when
 # --platform is given, so manylinux2014 (glibc 2.17) is accepted explicitly too.
 MANYLINUX_TAGS=(manylinux_2_28 manylinux2014)
 ARCHS=(x86_64 aarch64)
 
-# The bytecode is compiled once, after merging, by an interpreter of the target
-# Python version (it must match the Lambda runtime for the .pyc files to be used).
-PYTHON_BIN="${PYTHON_BIN:-python${PYTHON_VERSION}}"
+# pip and compileall run under an interpreter of the target Python version: the
+# bytecode must match the Lambda runtime for the .pyc files to be used, and pip
+# must belong to the interpreter that was checked, not whichever pip3 is on PATH.
+PYTHON_BIN="${PYTHON_BIN:-python${LAMBDA_PYTHON_VERSION}}"
 if ! command -v "${PYTHON_BIN}" >/dev/null 2>&1; then
     PYTHON_BIN=python3
 fi
-if [[ "$("${PYTHON_BIN}" -c 'import sys; print("%d.%d" % sys.version_info[:2])')" != "${PYTHON_VERSION}" ]]; then
-    echo "ERROR: Python ${PYTHON_VERSION} is required to compile the dependencies (set PYTHON_BIN)" >&2
+if [[ "$("${PYTHON_BIN}" -c 'import sys; print("%d.%d" % sys.version_info[:2])')" != "${LAMBDA_PYTHON_VERSION}" ]]; then
+    echo "ERROR: Python ${LAMBDA_PYTHON_VERSION} is required to compile the dependencies (set PYTHON_BIN)" >&2
     exit 1
 fi
 
@@ -52,11 +56,11 @@ for arch in "${ARCHS[@]}"; do
         platforms+=(--platform "${tag}_${arch}")
     done
     echo "Installing ${REQUIREMENTS} for ${arch}"
-    pip3 install --quiet --disable-pip-version-check --no-compile \
+    "${PYTHON_BIN}" -m pip install --quiet --disable-pip-version-check --no-compile \
         --target "${WORK_DIR}/${arch}" \
         "${platforms[@]}" \
         --implementation cp \
-        --python-version "${PYTHON_VERSION}" \
+        --python-version "${LAMBDA_PYTHON_VERSION}" \
         --only-binary=:all: \
         -r "${REQUIREMENTS}"
 done
