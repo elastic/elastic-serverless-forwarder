@@ -324,7 +324,7 @@ Refer to the [AWS PrivateLink traffic filters](docs-content://deploy-manage/secu
 
 The forwarder can run on either instruction set architecture supported by AWS Lambda. The same deployment package contains the dependencies for both, so you only need to pick one:
 
-* `ElasticServerlessForwarderArchitecture`: Set to `x86_64` (default) or `arm64` ([AWS Graviton](https://docs.aws.amazon.com/lambda/latest/dg/foundation-arch.html)). Available in versions greater than 1.21.7.
+* `ElasticServerlessForwarderArchitecture`: Set to `x86_64` (default) or `arm64` ([AWS Graviton](https://docs.aws.amazon.com/lambda/latest/dg/foundation-arch.html)). Available in versions greater than 1.21.8.
 
 
 
@@ -424,7 +424,7 @@ If you have already successfully deployed the forwarder but want to update the a
                 ElasticServerlessForwarderS3Buckets: ""
                 ElasticServerlessForwarderSecurityGroups: ""
                 ElasticServerlessForwarderSubnets: ""
-                ElasticServerlessForwarderArchitecture: "x86_64" ## IF SEMANTIC VERSION GREATER THAN 1.21.7
+                ElasticServerlessForwarderArchitecture: "x86_64" ## IF SEMANTIC VERSION GREATER THAN 1.21.8
     ```
 
 3. Deploy the Lambda function from SAR by running the following command:
@@ -627,7 +627,7 @@ $ ./publish_lambda.sh publish-config.yaml forwarder-lambda lambda-v1.21.8 s3-lam
 The forwarder runs on `x86_64` by default. To deploy it on `arm64`, pass `arm64` as the `architecture` argument. If you don't need a `custom-role-prefix`, pass an empty string in its place:
 
 ```bash
-$ ./publish_lambda.sh publish-config.yaml forwarder-lambda lambda-v1.21.7 s3-lambda-artifact-bucket-name eu-central-1 "" arm64
+$ ./publish_lambda.sh publish-config.yaml forwarder-lambda lambda-v1.21.8 s3-lambda-artifact-bucket-name eu-central-1 "" arm64
 ```
 
 ::::{note}
