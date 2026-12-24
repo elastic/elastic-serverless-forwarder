@@ -630,6 +630,8 @@ The forwarder runs on `x86_64` by default. To deploy it on `arm64`, pass `arm64`
 $ ./publish_lambda.sh publish-config.yaml forwarder-lambda lambda-v1.21.8 s3-lambda-artifact-bucket-name eu-central-1 "" arm64
 ```
 
+When updating an existing `arm64` deployment using `publish_lambda.sh`, continue passing `arm64` as the `architecture` argument. Omitting it selects the default `x86_64` architecture.
+
 ::::{note}
 SAM builds the Python dependencies inside a container for the selected architecture. When building `arm64` on an `x86_64` machine, Docker must be able to run `arm64` images (for example, through QEMU emulation), which makes the build slower.
 ::::

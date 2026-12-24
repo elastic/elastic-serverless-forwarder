@@ -15,6 +15,8 @@ make package
 
 This will generate a Lambda zip named `local_esf.zip`.
 
+To also smoke-test it in the AWS Lambda runtime images for `x86_64` and `arm64` (requires Docker), run `make check-package`.
+
 To clean up any leftover resources,
 
 ```shell

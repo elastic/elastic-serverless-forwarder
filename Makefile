@@ -1,4 +1,4 @@
-.PHONY: help license all-requirements requirements requirements-lint requirements-tests benchmark black coverage flake8 integration-test isort lint mypy test unit-test docker-benchmark docker-black docker-coverage docker-flake8 docker-integration-test docker-isort docker-lint docker-mypy docker-test docker-unit-test
+.PHONY: help license package check-package all-requirements requirements requirements-lint requirements-tests benchmark black coverage flake8 integration-test isort lint mypy test unit-test docker-benchmark docker-black docker-coverage docker-flake8 docker-integration-test docker-isort docker-lint docker-mypy docker-test docker-unit-test
 SHELL := /bin/bash
 
 help: ## Display this help text
@@ -43,6 +43,9 @@ package: ## Package lambda with python dependencies for both x86_64 and arm64
 	.internal/aws/scripts/install_dependencies.sh "$$deps" requirements.txt && \
 	(cd "$$deps" && zip -q -r "$(CURDIR)/local_esf.zip" .) && \
 	zip -r local_esf.zip main_aws.py handlers share storage shippers
+
+check-package: package ## Build the package and smoke-test it on x86_64 and arm64 (requires docker)
+	.internal/aws/scripts/check_package.sh local_esf.zip
 
 clean: ## cleanup any leftover resources
 	rm -f -r ./deps
