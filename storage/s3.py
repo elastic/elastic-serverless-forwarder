@@ -2,12 +2,14 @@
 # or more contributor license agreements. Licensed under the Elastic License 2.0;
 # you may not use this file except in compliance with the Elastic License 2.0.
 
+from contextlib import closing
 from io import SEEK_SET, BytesIO
 from typing import Any, Optional
 
 import boto3
 import botocore.client
 import elasticapm  # noqa: F401
+from botocore.exceptions import ClientError
 from botocore.response import StreamingBody
 
 from share import ExpandEventListFromField, ProtocolMultiline, shared_logger
@@ -43,6 +45,7 @@ class S3Storage(CommonStorage):
     ):
         self._bucket_name: str = bucket_name
         self._object_key: str = object_key
+        self._cached_text: Optional[tuple[str, str]] = None
         self.json_content_type = json_content_type
         self.multiline_processor = multiline_processor
         self.event_list_from_field_expander = event_list_from_field_expander
@@ -112,7 +115,21 @@ class S3Storage(CommonStorage):
 
     def get_as_string(self) -> str:
         shared_logger.debug("get_as_string", extra={"bucket_name": self._bucket_name, "object_key": self._object_key})
-        s3_object = self._s3_client.get_object(Bucket=self._bucket_name, Key=self._object_key, Range="bytes=0-")
+        cached_text = self._cached_text
+        request = {"Bucket": self._bucket_name, "Key": self._object_key, "Range": "bytes=0-"}
+        if cached_text is not None:
+            request["IfNoneMatch"] = cached_text[0]
+
+        try:
+            s3_object = self._s3_client.get_object(**request)
+        except ClientError as error:
+            if cached_text is not None and error.response.get("ResponseMetadata", {}).get("HTTPStatusCode") == 304:
+                return cached_text[1]
+            raise
 
         body: StreamingBody = s3_object["Body"]
-        return str(body.read(s3_object["ContentLength"]).decode("utf-8"))
+        with closing(body):
+            content: str = body.read(s3_object["ContentLength"]).decode("utf-8")
+        etag = s3_object.get("ETag")
+        self._cached_text = (etag, content) if etag else None
+        return content

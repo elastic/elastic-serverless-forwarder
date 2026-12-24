@@ -5,6 +5,7 @@ import base64
 import gzip
 import os
 import re
+from functools import lru_cache
 from typing import Any, Callable, Optional
 
 import boto3
@@ -304,6 +305,12 @@ def config_yaml_from_payload(lambda_event: dict[str, Any]) -> str:
     return config_yaml
 
 
+@lru_cache(maxsize=1)
+def _get_config_storage(bucket_name: str, object_key: str) -> ProtocolStorage:
+    # Keep the ETag and raw YAML available across invocations in this execution environment.
+    return StorageFactory.create(storage_type="s3", bucket_name=bucket_name, object_key=object_key)
+
+
 def config_yaml_from_s3() -> str:
     """
     Extract the config yaml downloading it from S3
@@ -317,12 +324,7 @@ def config_yaml_from_s3() -> str:
     bucket_name, object_key = from_s3_uri_to_bucket_name_and_object_key(config_file)
     shared_logger.info("config file", extra={"bucket_name": bucket_name, "object_key": object_key})
 
-    config_storage: ProtocolStorage = StorageFactory.create(
-        storage_type="s3", bucket_name=bucket_name, object_key=object_key
-    )
-
-    config_yaml: str = config_storage.get_as_string()
-    return config_yaml
+    return _get_config_storage(bucket_name, object_key).get_as_string()
 
 
 def from_s3_uri_to_bucket_name_and_object_key(s3_uri: str) -> tuple[str, str]:
