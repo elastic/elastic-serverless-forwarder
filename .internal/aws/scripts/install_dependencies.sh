@@ -18,13 +18,20 @@ set -euo pipefail
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then
     echo "Usage: $0 target-dir [requirements-file]"
-    echo "    target-dir: directory to install the dependencies into (created if missing)"
+    echo "    target-dir: directory to install the dependencies into (must be missing or empty)"
     echo "    requirements-file: pip requirements file (default: requirements.txt)"
     exit 1
 fi
 
 TARGET_DIR="$1"
 REQUIREMENTS="${2:-requirements.txt}"
+
+# Refuse to merge into existing content: leftovers from an earlier or failed
+# build would end up in the package without anyone noticing.
+if [[ -e "${TARGET_DIR}" && ( ! -d "${TARGET_DIR}" || -n "$(ls -A "${TARGET_DIR}")" ) ]]; then
+    echo "ERROR: ${TARGET_DIR} already exists and is not an empty directory" >&2
+    exit 1
+fi
 # Must match the Lambda runtime (Runtime: python3.12 in the templates).
 # Not read from the environment: images such as python:3.12 export
 # PYTHON_VERSION with the patch level (e.g. 3.12.16).

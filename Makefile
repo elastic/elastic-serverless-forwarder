@@ -37,12 +37,12 @@ mypy: ## Run mypy in the project on the host
 	tests/scripts/${SCRIPTS_BASE_DIR}mypy.sh
 
 package: ## Package lambda with python dependencies for both x86_64 and arm64
-	.internal/aws/scripts/install_dependencies.sh ./deps requirements.txt && \
-    cd ./deps && \
-    zip -r ../local_esf.zip . && \
-    cd .. && \
-    zip -r local_esf.zip main_aws.py handlers share storage shippers && \
-    rm -r ./deps
+	rm -f local_esf.zip && \
+	deps=$$(mktemp -d "$${TMPDIR:-/tmp}/esf-package.XXXXXXXXXX") && \
+	trap 'rm -rf "$$deps"' EXIT && \
+	.internal/aws/scripts/install_dependencies.sh "$$deps" requirements.txt && \
+	(cd "$$deps" && zip -q -r "$(CURDIR)/local_esf.zip" .) && \
+	zip -r local_esf.zip main_aws.py handlers share storage shippers
 
 clean: ## cleanup any leftover resources
 	rm -f -r ./deps
