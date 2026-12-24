@@ -63,10 +63,12 @@ jobs:
           python-version: '3.12'
           cache: 'pip'          # caching pip dependencies
 
+      # The zip runs on both x86_64 and arm64: the script installs the native
+      # extensions for both architectures side by side.
       - name: Install requirements in a directory and zip it.
         shell: bash
         run: |
-          pip3 install -r requirements.txt -t ./dependencies
+          .internal/aws/scripts/install_dependencies.sh ./dependencies requirements.txt
           cd dependencies && zip -r ../lambda-v${{ needs.get-esf-version.outputs.version }}.zip .
 
       - name: Place handlers in the zip file.
@@ -106,6 +108,12 @@ jobs:
         with:
           aws-account-id: "${{ env.AWS_ACCOUNT_ID }}"
           aws-region: "${{ env.AWS_REGION }}"
+
+      # dist.sh installs and compiles the dependencies on the runner (not in the
+      # SAM build container), so it needs the Lambda runtime's Python version.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
 
       - uses: aws-actions/setup-sam@89ddb14d60e682855e3fea4be85b3c56485de310 # v3
         with:

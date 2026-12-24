@@ -1,4 +1,4 @@
-.PHONY: help license all-requirements requirements requirements-lint requirements-tests benchmark black coverage flake8 integration-test isort lint mypy test unit-test docker-benchmark docker-black docker-coverage docker-flake8 docker-integration-test docker-isort docker-lint docker-mypy docker-test docker-unit-test
+.PHONY: help license package check-package all-requirements requirements requirements-lint requirements-tests benchmark black coverage flake8 integration-test isort lint mypy test unit-test docker-benchmark docker-black docker-coverage docker-flake8 docker-integration-test docker-isort docker-lint docker-mypy docker-test docker-unit-test
 SHELL := /bin/bash
 
 help: ## Display this help text
@@ -36,14 +36,16 @@ isort:  ## Run isort in the project on the host
 mypy: ## Run mypy in the project on the host
 	tests/scripts/${SCRIPTS_BASE_DIR}mypy.sh
 
-package: ## Package lambda by installing python dependencies matching x86_64
-	mkdir deps && \
-    pip install --target=./deps --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 --only-binary=:all: --upgrade -r requirements.txt && \
-    cd ./deps && \
-    zip -r ../local_esf.zip . && \
-    cd .. && \
-    zip -r local_esf.zip main_aws.py handlers share storage shippers && \
-    rm -r ./deps
+package: ## Package lambda with python dependencies for both x86_64 and arm64
+	rm -f local_esf.zip && \
+	deps=$$(mktemp -d "$${TMPDIR:-/tmp}/esf-package.XXXXXXXXXX") && \
+	trap 'rm -rf "$$deps"' EXIT && \
+	.internal/aws/scripts/install_dependencies.sh "$$deps" requirements.txt && \
+	(cd "$$deps" && zip -q -r "$(CURDIR)/local_esf.zip" .) && \
+	zip -r local_esf.zip main_aws.py handlers share storage shippers
+
+check-package: package ## Build the package and smoke-test it on x86_64 and arm64 (requires docker)
+	.internal/aws/scripts/check_package.sh local_esf.zip
 
 clean: ## cleanup any leftover resources
 	rm -f -r ./deps
