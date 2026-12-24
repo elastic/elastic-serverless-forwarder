@@ -7,14 +7,18 @@ import datetime
 import os
 import random
 import string
+from io import BytesIO
 from typing import Any
 from unittest import TestCase
 
 import mock
 import pytest
+from botocore.exceptions import ClientError
+from botocore.response import StreamingBody
 
 from handlers.aws.utils import (
     cloudwatch_logs_object_id,
+    config_yaml_from_s3,
     get_shipper_from_input,
     kinesis_record_id,
     s3_object_id,
@@ -80,6 +84,47 @@ def _describe_regions(AllRegions: bool) -> dict[str, Any]:
 
 _ec2_client_mock = mock.MagicMock()
 _ec2_client_mock.describe_regions = _describe_regions
+
+
+@pytest.mark.unit
+def test_s3_config_revalidates_its_etag(monkeypatch: pytest.MonkeyPatch) -> None:
+    bucket = "config-cache-test"
+    key = "config.yml"
+    request = {"Bucket": bucket, "Key": key, "Range": "bytes=0-"}
+    original = b"inputs: []"
+    updated = b"inputs: []\n"
+    not_modified = ClientError({"ResponseMetadata": {"HTTPStatusCode": 304}, "Error": {"Code": "304"}}, "GetObject")
+    denied = ClientError({"ResponseMetadata": {"HTTPStatusCode": 403}, "Error": {"Code": "AccessDenied"}}, "GetObject")
+    get_object = mock.Mock(
+        side_effect=[
+            {"Body": StreamingBody(BytesIO(original), len(original)), "ContentLength": len(original), "ETag": '"v1"'},
+            not_modified,
+            {"Body": StreamingBody(BytesIO(updated), len(updated)), "ContentLength": len(updated), "ETag": '"v2"'},
+            denied,
+            not_modified,
+            {"Body": StreamingBody(BytesIO(original), len(original)), "ContentLength": len(original)},
+        ]
+    )
+    monkeypatch.setenv("S3_CONFIG_FILE", f"s3://{bucket}/{key}")
+
+    with mock.patch("storage.S3Storage._s3_client.get_object", get_object):
+        assert config_yaml_from_s3() == original.decode()
+        assert config_yaml_from_s3() == original.decode()
+        assert config_yaml_from_s3() == updated.decode()
+        with pytest.raises(ClientError, match="AccessDenied"):
+            config_yaml_from_s3()
+        assert config_yaml_from_s3() == updated.decode()
+        monkeypatch.setenv("S3_CONFIG_FILE", f"s3://{bucket}/other.yml")
+        assert config_yaml_from_s3() == original.decode()
+
+    assert get_object.call_args_list == [
+        mock.call(**request),
+        mock.call(**request, IfNoneMatch='"v1"'),
+        mock.call(**request, IfNoneMatch='"v1"'),
+        mock.call(**request, IfNoneMatch='"v2"'),
+        mock.call(**request, IfNoneMatch='"v2"'),
+        mock.call(Bucket=bucket, Key="other.yml", Range="bytes=0-"),
+    ]
 
 
 @pytest.mark.unit
